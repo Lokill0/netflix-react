@@ -1,112 +1,168 @@
-import { useState, useEffect } from 'react';
-import { Modal, Button, Form, ListGroup, Badge } from 'react-bootstrap';
+import { useState, useEffect, useCallback } from 'react';
+import { Modal, Button, Form, ListGroup, Badge, Nav, Spinner, Alert } from 'react-bootstrap';
 
-const STORAGE_KEY = 'netflix_react_comments_v1';
+const EPICODE_API_URL = 'https://striveschool-api.herokuapp.com/api/comments/';
+const TOKEN = import.meta.env.VITE_EPICODE_TOKEN || '';
 
 const TRAILER_VARIANTS = {
     harryPotter: [
-        'VyHV0BRtdxo', // Harry Potter and the Deathly Hallows Trailer
-        'PbdM1db3GbY', // Harry Potter and the Half-Blood Prince Trailer
-        '1bq0qff4iF8', // Harry Potter and the Prisoner of Azkaban Trailer
-        'mNgwNXKBELA', // Harry Potter and the Goblet of Fire Trailer
-        'z9a6f3Y5-wE', // Harry Potter and the Chamber of Secrets Trailer
+        'VyHV0BRtdxo', 'PbdM1db3GbY', '1bq0qff4iF8', 'mNgwNXKBELA', 'z9a6f3Y5-wE',
     ],
     avengers: [
-        'TcMBFSGVi1c', // Avengers: Endgame Official Trailer
-        '6ZfuNTqbHE8', // Avengers: Infinity War Official Trailer
-        'tmeOjFno6Do', // Avengers: Age of Ultron Official Trailer
-        'eOrNdBpGMg8', // The Avengers Official Trailer
+        'TcMBFSGVi1c', '6ZfuNTqbHE8', 'tmeOjFno6Do', 'eOrNdBpGMg8',
     ],
     starWars: [
-        'sGbxmsDFVnE', // Star Wars: The Force Awakens Trailer
-        '1g3_CFMNU7k', // Star Wars: The Last Jedi Trailer
-        '8Qn_mMitrPb', // Star Wars: The Rise of Skywalker Trailer
-        'vZ734NWnAHA', // Star Wars Official Trailer
+        'sGbxmsDFVnE', '1g3_CFMNU7k', '8Qn_mMitrPb', 'vZ734NWnAHA',
     ],
 };
 
 function getTrailerId(title = '', imdbID = '') {
     const normalized = title.toLowerCase();
-    const hash = imdbID
-        .split('')
-        .reduce((acc, char) => acc + char.charCodeAt(0), 0);
+    const hash = imdbID.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
 
     let pool = TRAILER_VARIANTS.harryPotter;
-    if (normalized.includes('avengers')) {
-        pool = TRAILER_VARIANTS.avengers;
-    } else if (normalized.includes('star wars')) {
-        pool = TRAILER_VARIANTS.starWars;
-    } else if (normalized.includes('harry potter')) {
-        if (normalized.includes('chamber')) return TRAILER_VARIANTS.harryPotter[4];
-        if (normalized.includes('prisoner') || normalized.includes('azkaban'))
-            return TRAILER_VARIANTS.harryPotter[2];
-        if (normalized.includes('goblet') || normalized.includes('fire'))
-            return TRAILER_VARIANTS.harryPotter[3];
-        if (normalized.includes('half-blood') || normalized.includes('prince'))
-            return TRAILER_VARIANTS.harryPotter[1];
-        return TRAILER_VARIANTS.harryPotter[0];
-    }
+    if (normalized.includes('avengers')) pool = TRAILER_VARIANTS.avengers;
+    else if (normalized.includes('star wars')) pool = TRAILER_VARIANTS.starWars;
 
     return pool[hash % pool.length];
 }
 
-function loadSavedComments() {
-    try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        return raw ? JSON.parse(raw) : {};
-    } catch {
-        return {};
-    }
-}
-
 function CommentsModal({ movie, onClose }) {
-    const [commentsByMovie, setCommentsByMovie] = useState(loadSavedComments);
+    const [activeTab, setActiveTab] = useState('trailer'); // 'trailer' | 'details'
+    const [comments, setComments] = useState([]);
+    const [isLoadingComments, setIsLoadingComments] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [deletingId, setDeletingId] = useState(null);
+    const [actionError, setActionError] = useState('');
     const [commentText, setCommentText] = useState('');
     const [rating, setRating] = useState('5');
 
-    useEffect(() => {
+    // Dettagli estesi presi da OMDb (trama, cast, rating)
+    const [movieDetails, setMovieDetails] = useState(null);
+    const [isLoadingDetails, setIsLoadingDetails] = useState(false);
+
+    // 1. Fetch dei commenti dall'API Epicode
+    const fetchComments = useCallback(async (elementId) => {
+        if (!TOKEN || !elementId) return;
+        setIsLoadingComments(true);
+        setActionError('');
         try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(commentsByMovie));
-        } catch {
-            // Ignora eventuali errori di quota o storage non disponibile
+            const response = await fetch(`${EPICODE_API_URL}${elementId}`, {
+                headers: {
+                    Authorization: `Bearer ${TOKEN}`,
+                },
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            const data = await response.json();
+            setComments(Array.isArray(data) ? data : []);
+        } catch (err) {
+            console.error('Errore nel recupero commenti:', err);
+            setActionError('Unable to load community reviews right now.');
+        } finally {
+            setIsLoadingComments(false);
         }
-    }, [commentsByMovie]);
+    }, []);
+
+    // 2. Fetch dei dettagli estesi del film da OMDb
+    const fetchMovieDetails = useCallback(async (imdbID) => {
+        if (!imdbID) return;
+        setIsLoadingDetails(true);
+        setMovieDetails(null);
+        try {
+            const apiKey = import.meta.env.VITE_OMDB_KEY || 'bb139789';
+            const response = await fetch(`https://www.omdbapi.com/?apikey=${apiKey}&i=${imdbID}&plot=full`);
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            const data = await response.json();
+            setMovieDetails(data?.Response === 'True' ? data : null);
+        } catch (err) {
+            console.error('Errore nel recupero dettagli film:', err);
+            setMovieDetails(null);
+        } finally {
+            setIsLoadingDetails(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (movie?.imdbID) {
+            setActiveTab('trailer');
+            setActionError('');
+            fetchComments(movie.imdbID);
+            fetchMovieDetails(movie.imdbID);
+        }
+    }, [movie?.imdbID, fetchComments, fetchMovieDetails]);
 
     if (!movie) return null;
 
-    const movieComments = commentsByMovie[movie.imdbID] || [];
     const trailerId = getTrailerId(movie.Title, movie.imdbID);
 
-    const handleAddComment = (e) => {
+    // Invio nuova recensione al server Epicode
+    const handleAddComment = async (e) => {
         e.preventDefault();
         const trimmed = commentText.trim();
-        if (!trimmed) return;
+        if (!trimmed || !TOKEN || isSubmitting) return;
 
-        const newComment = {
-            id: Date.now(),
-            text: trimmed,
-            rating,
+        setIsSubmitting(true);
+        setActionError('');
+
+        const payload = {
+            comment: trimmed,
+            rate: rating,
+            elementId: movie.imdbID,
         };
 
-        setCommentsByMovie((prev) => ({
-            ...prev,
-            [movie.imdbID]: [newComment, ...(prev[movie.imdbID] || [])],
-        }));
+        try {
+            const response = await fetch(EPICODE_API_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${TOKEN}`,
+                },
+                body: JSON.stringify(payload),
+            });
 
-        setCommentText('');
-        setRating('5');
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            setCommentText('');
+            setRating('5');
+            await fetchComments(movie.imdbID);
+        } catch (err) {
+            console.error("Errore nell'invio del commento:", err);
+            setActionError('Failed to submit review. Please try again.');
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
-    const handleDeleteComment = (commentId) => {
-        setCommentsByMovie((prev) => {
-            const updated = (prev[movie.imdbID] || []).filter(
-                (item) => item.id !== commentId
-            );
-            return {
-                ...prev,
-                [movie.imdbID]: updated,
-            };
-        });
+    // Eliminazione recensione dal server Epicode
+    const handleDeleteComment = async (commentId) => {
+        if (!TOKEN || !commentId || deletingId) return;
+
+        setDeletingId(commentId);
+        setActionError('');
+
+        try {
+            const response = await fetch(`${EPICODE_API_URL}${commentId}`, {
+                method: 'DELETE',
+                headers: {
+                    Authorization: `Bearer ${TOKEN}`,
+                },
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            await fetchComments(movie.imdbID);
+        } catch (err) {
+            console.error("Errore nell'eliminazione del commento:", err);
+            setActionError('Failed to delete review. Please try again.');
+        } finally {
+            setDeletingId(null);
+        }
     };
 
     return (
@@ -117,108 +173,248 @@ function CommentsModal({ movie, onClose }) {
             centered
             contentClassName="bg-dark text-white border-secondary"
         >
-            <Modal.Header closeButton closeVariant="white" className="border-secondary">
-                <Modal.Title className="fs-5">
-                    {movie.Title} <span className="text-white-50 fs-6">({movie.Year})</span>
-                </Modal.Title>
+            <Modal.Header
+                closeButton
+                closeVariant="white"
+                className="border-secondary align-items-start pb-0"
+            >
+                <div className="w-100 pe-3">
+                    <Modal.Title className="fs-5 mb-2">
+                        {movie.Title} <span className="text-white-50 fs-6">({movie.Year})</span>
+                    </Modal.Title>
+
+                    <Nav
+                        variant="tabs"
+                        activeKey={activeTab}
+                        onSelect={(k) => k && setActiveTab(k)}
+                        className="border-bottom-0"
+                    >
+                        <Nav.Item>
+                            <Nav.Link
+                                eventKey="trailer"
+                                className={
+                                    activeTab === 'trailer'
+                                        ? 'bg-secondary text-white border-0 fw-semibold'
+                                        : 'text-white-50 border-0'
+                                }
+                            >
+                                Trailer &amp; Reviews
+                            </Nav.Link>
+                        </Nav.Item>
+                        <Nav.Item>
+                            <Nav.Link
+                                eventKey="details"
+                                className={
+                                    activeTab === 'details'
+                                        ? 'bg-secondary text-white border-0 fw-semibold'
+                                        : 'text-white-50 border-0'
+                                }
+                            >
+                                Details &amp; Plot
+                            </Nav.Link>
+                        </Nav.Item>
+                    </Nav>
+                </div>
             </Modal.Header>
 
             <Modal.Body>
-                {/* Riquadro Trailer YouTube */}
-                <div className="mb-4">
-                    <div className="d-flex justify-content-between align-items-center mb-2">
-                        <span className="small text-uppercase fw-semibold text-danger">
-                            Trailer Preview
-                        </span>
-                        <a
-                            href={`https://www.youtube.com/results?search_query=${encodeURIComponent(
-                                `${movie.Title} ${movie.Year || ''} official trailer`
-                            )}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="small text-white-50 text-decoration-none"
-                        >
-                            Apri su YouTube <i className="bi bi-box-arrow-up-right"></i>
-                        </a>
-                    </div>
-                    <div className="ratio ratio-16x9 rounded overflow-hidden border border-secondary bg-black">
-                        <iframe
-                            key={trailerId}
-                            src={`https://www.youtube.com/embed/${trailerId}`}
-                            title={`${movie.Title} trailer`}
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                            allowFullScreen
-                        ></iframe>
-                    </div>
-                </div>
+                {actionError && (
+                    <Alert
+                        variant="danger"
+                        dismissible
+                        onClose={() => setActionError('')}
+                        className="py-2 small"
+                    >
+                        {actionError}
+                    </Alert>
+                )}
 
-                {/* Form recensione e voto */}
-                <Form onSubmit={handleAddComment} className="mb-4">
-                    <h6 className="fw-semibold text-white mb-3">Movie comments &amp; review</h6>
+                {/* TAB 1: TRAILER & RECENSIONI */}
+                {activeTab === 'trailer' && (
+                    <>
+                        <div className="mb-4">
+                            <div className="d-flex justify-content-between align-items-center mb-2">
+                                <span className="small text-uppercase fw-semibold text-danger">Trailer Preview</span>
+                                <a
+                                    href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${movie.Title} official trailer`)}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="small text-white-50 text-decoration-none"
+                                >
+                                    Open on YouTube <i className="bi bi-box-arrow-up-right"></i>
+                                </a>
+                            </div>
+                            <div className="ratio ratio-16x9 rounded overflow-hidden border border-secondary bg-black">
+                                <iframe
+                                    key={trailerId}
+                                    src={`https://www.youtube.com/embed/${trailerId}`}
+                                    title={`${movie.Title} trailer`}
+                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                    allowFullScreen
+                                ></iframe>
+                            </div>
+                        </div>
 
-                    <Form.Group className="mb-3" controlId="commentRating">
-                        <Form.Label className="small text-white-50">Rating</Form.Label>
-                        <Form.Select
-                            value={rating}
-                            onChange={(e) => setRating(e.target.value)}
-                            className="bg-black text-white border-secondary"
-                        >
-                            <option value="1">1 ★</option>
-                            <option value="2">2 ★★</option>
-                            <option value="3">3 ★★★</option>
-                            <option value="4">4 ★★★★</option>
-                            <option value="5">5 ★★★★★</option>
-                        </Form.Select>
-                    </Form.Group>
+                        <Form onSubmit={handleAddComment} className="mb-4">
+                            <h6 className="fw-semibold text-white mb-3">Add a Review (Shared API)</h6>
+                            <Form.Group className="mb-3" controlId="commentRating">
+                                <Form.Label className="small text-white-50">Rating</Form.Label>
+                                <Form.Select
+                                    value={rating}
+                                    onChange={(e) => setRating(e.target.value)}
+                                    className="bg-black text-white border-secondary"
+                                    disabled={isSubmitting}
+                                >
+                                    <option value="1">1 ★</option>
+                                    <option value="2">2 ★★</option>
+                                    <option value="3">3 ★★★</option>
+                                    <option value="4">4 ★★★★</option>
+                                    <option value="5">5 ★★★★★</option>
+                                </Form.Select>
+                            </Form.Group>
 
-                    <Form.Group className="mb-3" controlId="commentInput">
-                        <Form.Label className="small text-white-50">Add a review</Form.Label>
-                        <Form.Control
-                            type="text"
-                            placeholder="Write your review or comment..."
-                            value={commentText}
-                            onChange={(e) => setCommentText(e.target.value)}
-                            className="bg-black text-white border-secondary"
-                        />
-                    </Form.Group>
+                            <Form.Group className="mb-3" controlId="commentInput">
+                                <Form.Label className="small text-white-50">Your Comment</Form.Label>
+                                <Form.Control
+                                    type="text"
+                                    placeholder="Write your review..."
+                                    value={commentText}
+                                    onChange={(e) => setCommentText(e.target.value)}
+                                    className="bg-black text-white border-secondary"
+                                    disabled={isSubmitting}
+                                />
+                            </Form.Group>
 
-                    <Button type="submit" variant="danger" size="sm">
-                        Submit
-                    </Button>
-                </Form>
-
-                {/* Lista recensioni */}
-                <h6 className="text-white-50 small mb-2">
-                    Reviews ({movieComments.length})
-                </h6>
-
-                {movieComments.length === 0 ? (
-                    <p className="text-white-50 small mb-0">No reviews yet for this title.</p>
-                ) : (
-                    <ListGroup variant="flush">
-                        {movieComments.map((item) => (
-                            <ListGroup.Item
-                                key={item.id}
-                                className="bg-dark text-white border-secondary px-0 d-flex justify-content-between align-items-center gap-2"
+                            <Button
+                                type="submit"
+                                variant="danger"
+                                size="sm"
+                                disabled={isSubmitting || !commentText.trim()}
                             >
-                                <span className="small flex-grow-1">{item.text}</span>
-                                <div className="d-flex align-items-center gap-2">
-                                    <Badge bg="danger" className="text-nowrap">
-                                        {item.rating} ★
-                                    </Badge>
-                                    <Button
-                                        variant="outline-danger"
-                                        size="sm"
-                                        aria-label="Elimina recensione"
-                                        onClick={() => handleDeleteComment(item.id)}
-                                        className="py-0 px-2"
+                                {isSubmitting ? 'Submitting...' : 'Submit Review'}
+                            </Button>
+                        </Form>
+
+                        <h6 className="text-white-50 small mb-2">
+                            Community Reviews ({comments.length})
+                        </h6>
+
+                        {isLoadingComments ? (
+                            <div className="text-center py-3">
+                                <Spinner animation="border" variant="danger" size="sm" />
+                            </div>
+                        ) : comments.length === 0 ? (
+                            <p className="text-white-50 small mb-0">No reviews yet for this title on Epicode API.</p>
+                        ) : (
+                            <ListGroup variant="flush">
+                                {comments.map((item) => (
+                                    <ListGroup.Item
+                                        key={item._id}
+                                        className="bg-dark text-white border-secondary px-0 d-flex justify-content-between align-items-center gap-2"
                                     >
-                                        <i className="bi bi-trash"></i>
-                                    </Button>
+                                        <div className="small flex-grow-1">
+                                            <div>{item.comment}</div>
+                                            {item.author && (
+                                                <div className="text-white-50" style={{ fontSize: '0.75rem' }}>
+                                                    by {item.author}
+                                                </div>
+                                            )}
+                                        </div>
+                                        <div className="d-flex align-items-center gap-2">
+                                            <Badge bg="danger">{item.rate} ★</Badge>
+                                            <Button
+                                                variant="outline-danger"
+                                                size="sm"
+                                                aria-label="Delete review"
+                                                disabled={deletingId === item._id}
+                                                onClick={() => handleDeleteComment(item._id)}
+                                                className="py-0 px-2"
+                                            >
+                                                {deletingId === item._id ? (
+                                                    <Spinner animation="border" size="sm" />
+                                                ) : (
+                                                    <i className="bi bi-trash"></i>
+                                                )}
+                                            </Button>
+                                        </div>
+                                    </ListGroup.Item>
+                                ))}
+                            </ListGroup>
+                        )}
+                    </>
+                )}
+
+                {/* TAB 2: DETTAGLI & TRAMA */}
+                {activeTab === 'details' && (
+                    <div>
+                        {isLoadingDetails ? (
+                            <div className="text-center py-4">
+                                <Spinner animation="border" variant="danger" />
+                            </div>
+                        ) : movieDetails ? (
+                            <div className="d-flex flex-column gap-3">
+                                <div className="d-flex flex-column flex-sm-row gap-3 align-items-start">
+                                    {movieDetails.Poster && movieDetails.Poster !== 'N/A' && (
+                                        <img
+                                            src={movieDetails.Poster}
+                                            alt={movieDetails.Title}
+                                            style={{ width: '120px', borderRadius: '4px', objectFit: 'cover' }}
+                                        />
+                                    )}
+                                    <div>
+                                        <h5 className="mb-1">{movieDetails.Title}</h5>
+                                        <p className="small text-white-50 mb-2">
+                                            {[movieDetails.Year, movieDetails.Runtime, movieDetails.Genre]
+                                                .filter((v) => v && v !== 'N/A')
+                                                .join(' • ')}
+                                        </p>
+                                        <div className="d-flex flex-wrap gap-2 mb-2">
+                                            {movieDetails.imdbRating && movieDetails.imdbRating !== 'N/A' && (
+                                                <Badge bg="warning" text="dark">
+                                                    IMDb: {movieDetails.imdbRating} / 10
+                                                </Badge>
+                                            )}
+                                            {movieDetails.Rated && movieDetails.Rated !== 'N/A' && (
+                                                <Badge bg="secondary">{movieDetails.Rated}</Badge>
+                                            )}
+                                        </div>
+                                    </div>
                                 </div>
-                            </ListGroup.Item>
-                        ))}
-                    </ListGroup>
+
+                                <div>
+                                    <h6 className="text-danger small text-uppercase fw-semibold mb-1">Plot</h6>
+                                    <p className="small text-white-50 mb-0">
+                                        {movieDetails.Plot && movieDetails.Plot !== 'N/A'
+                                            ? movieDetails.Plot
+                                            : 'No plot available.'}
+                                    </p>
+                                </div>
+
+                                <div className="small">
+                                    {movieDetails.Director && movieDetails.Director !== 'N/A' && (
+                                        <p className="mb-1">
+                                            <strong className="text-white">Director:</strong>{' '}
+                                            <span className="text-white-50">{movieDetails.Director}</span>
+                                        </p>
+                                    )}
+                                    {movieDetails.Actors && movieDetails.Actors !== 'N/A' && (
+                                        <p className="mb-1">
+                                            <strong className="text-white">Cast:</strong>{' '}
+                                            <span className="text-white-50">{movieDetails.Actors}</span>
+                                        </p>
+                                    )}
+                                    {movieDetails.Awards && movieDetails.Awards !== 'N/A' && (
+                                        <p className="mb-0">
+                                            <strong className="text-white">Awards:</strong>{' '}
+                                            <span className="text-white-50">{movieDetails.Awards}</span>
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                        ) : (
+                            <p className="text-white-50 mb-0">Details unavailable.</p>
+                        )}
+                    </div>
                 )}
             </Modal.Body>
 

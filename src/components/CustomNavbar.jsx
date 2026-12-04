@@ -1,64 +1,62 @@
-import { useState } from 'react';
 import { Navbar, Nav, Container, Form } from 'react-bootstrap';
 
-function CustomNavbar({ onSearch }) {
-    const [searchTerm, setSearchTerm] = useState('');
-
-    const handleSubmit = (e) => {
+function CustomNavbar({ searchQuery, onSearchChange, onSearchSubmit }) {
+    const handleFormSubmit = (e) => {
         e.preventDefault();
-        if (onSearch) {
-            onSearch(searchTerm.trim());
+        if (onSearchSubmit) {
+            onSearchSubmit(searchQuery);
         }
     };
 
-    const handleDummyClick = (e) => {
-        e.preventDefault();
-    };
-
     return (
-        <Navbar bg="dark" variant="dark" expand="lg" className="px-3 px-md-4 py-2">
-            <Container fluid>
+        <Navbar expand="lg" variant="dark" bg="dark" className="px-3 py-2 border-bottom border-secondary">
+            <Container fluid="lg">
                 <Navbar.Brand
                     href="#home"
-                    onClick={handleDummyClick}
-                    className="fw-bold text-danger fs-4 me-4"
+                    onClick={(e) => {
+                        e.preventDefault();
+                        onSearchChange('');
+                        onSearchSubmit('');
+                    }}
+                    className="fw-bold fs-4 text-danger me-4"
                 >
                     NETFLIX
                 </Navbar.Brand>
-                <Navbar.Toggle aria-controls="netflix-navbar" />
-                <Navbar.Collapse id="netflix-navbar">
-                    <Nav className="me-auto gap-2 align-items-center">
-                        <Nav.Link href="#home" onClick={handleDummyClick} active className="fw-semibold">
+
+                <Navbar.Toggle aria-controls="main-navbar-nav" />
+
+                <Navbar.Collapse id="main-navbar-nav">
+                    <Nav className="me-auto align-items-lg-center gap-lg-2">
+                        <Nav.Link href="#home" onClick={(e) => e.preventDefault()} className="text-white fw-semibold">
                             Home
                         </Nav.Link>
-                        <Nav.Link href="#tv-shows" onClick={handleDummyClick}>
+                        <Nav.Link href="#tv-shows" onClick={(e) => e.preventDefault()} className="text-white-50">
                             TV Shows
                         </Nav.Link>
-                        <Nav.Link href="#movies" onClick={handleDummyClick}>
+                        <Nav.Link href="#movies" onClick={(e) => e.preventDefault()} className="text-white-50">
                             Movies
                         </Nav.Link>
-                        <Nav.Link href="#recently-added" onClick={handleDummyClick}>
+                        <Nav.Link href="#recently-added" onClick={(e) => e.preventDefault()} className="text-white-50">
                             Recently Added
                         </Nav.Link>
-                        <Nav.Link href="#my-list" onClick={handleDummyClick}>
+                        <Nav.Link href="#my-list" onClick={(e) => e.preventDefault()} className="text-white-50">
                             My List
                         </Nav.Link>
+                        <Nav.Link href="#kids" onClick={(e) => e.preventDefault()} className="text-white-50">
+                            KIDS
+                        </Nav.Link>
                     </Nav>
-                    <Nav className="align-items-center gap-3 mt-3 mt-lg-0">
-                        <Form onSubmit={handleSubmit} className="d-flex align-items-center me-2">
-                            <Form.Control
-                                type="search"
-                                placeholder="Search and press enter"
-                                className="bg-dark text-white border-secondary"
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                style={{ fontSize: '0.85rem', width: '200px' }}
-                            />
-                        </Form>
-                        <span className="text-white-50 small fw-bold">KIDS</span>
-                        <i className="bi bi-bell text-white fs-5"></i>
-                        <i className="bi bi-person-fill text-white fs-4"></i>
-                    </Nav>
+
+                    <Form onSubmit={handleFormSubmit} className="d-flex mt-3 mt-lg-0">
+                        <Form.Control
+                            type="search"
+                            placeholder="Search and press enter..."
+                            aria-label="Search movies"
+                            value={searchQuery}
+                            onChange={(e) => onSearchChange(e.target.value)}
+                            className="bg-black text-white border-secondary"
+                        />
+                    </Form>
                 </Navbar.Collapse>
             </Container>
         </Navbar>

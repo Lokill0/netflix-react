@@ -1,16 +1,21 @@
-# React + Vite
+# Netflix Clone (React + OMDb + Epicode Comments API)
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Piccola web app React ispirata all'interfaccia di Netflix, realizzata per esplorare titoli cinematografici tramite l'API di **OMDb** e gestire recensioni condivise tramite l'**API commenti di Epicode**.
 
-Currently, two official plugins are available:
+## Funzionalità principali
+- **Catalogo a righe**: righe tematiche di film (es. *Harry Potter*, *Avengers*, *Star Wars*) con caricamento tramite OMDb e controllo delle risposte (`checkOmdb`).
+- **Ricerca film**: barra di ricerca nella navbar collegata ad `App.jsx` per cercare titoli e mostrare i risultati dedicati, con gestione del caso "nessun risultato".
+- **Modale dettagli, trailer e recensioni**: cliccando su un film si apre una modale con schede per guardare l'anteprima trailer, leggere i dettagli estesi del film e aggiungere/eliminare recensioni salvate sull'API condivisa.
+- **Variabili d'ambiente**: chiavi e token gestiti tramite file `.env` (non versionato).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Extra implementati
+Rispetto alla base richiesta, ho aggiunto qualche miglioria per rendere l'app più comoda e curata:
+- **Modale a due schede (`Trailer & Reviews` e `Details & Plot`)**: permette sia di vedere trailer e commenti della community sia di consultare trama, cast, durata, valutazione IMDb e riconoscimenti del film.
+- **Stato vuoto / film non trovato più curato in `MovieRow`**: invece di un semplice testo o alert scarno, mostra un riquadro dedicato con icona e messaggio chiaro quando la ricerca non trova titoli o va in errore.
+- **Migliore leggibilità dei placeholder negli input**: regola CSS globale per rendere ben leggibili le scritte segnaposto (come `"Search and press enter..."` e `"Write your review..."`) su sfondo scuro.
+- **Gestione più fluida di invio ed eliminazione recensioni**: disabilitazione temporanea durante le richieste e messaggi di feedback in caso di errore.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Avvio del progetto
+1. Installa le dipendenze:
+   ```bash
+   npm install

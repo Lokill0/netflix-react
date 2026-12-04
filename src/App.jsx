@@ -7,20 +7,34 @@ import Footer from './components/Footer';
 
 function App() {
   const [searchQuery, setSearchQuery] = useState('');
+  const [submittedQuery, setSubmittedQuery] = useState('');
   const [selectedMovie, setSelectedMovie] = useState(null);
   const [viewMode, setViewMode] = useState('grid');
 
+  const handleSearchSubmit = (query) => {
+    setSubmittedQuery(query.trim());
+  };
+
   return (
     <div className="min-vh-100 bg-dark text-white d-flex flex-column">
-      <CustomNavbar onSearch={(query) => setSearchQuery(query)} />
+      <CustomNavbar
+        searchQuery={searchQuery}
+        onSearchChange={(value) => {
+          setSearchQuery(value);
+          if (!value.trim()) {
+            setSubmittedQuery('');
+          }
+        }}
+        onSearchSubmit={handleSearchSubmit}
+      />
 
       <main className="flex-grow-1">
         <SubHeader viewMode={viewMode} onChangeViewMode={setViewMode} />
 
-        {searchQuery && (
+        {submittedQuery && (
           <MovieRow
-            title={`Search results: "${searchQuery}"`}
-            searchQuery={searchQuery}
+            title={`Search results: "${submittedQuery}"`}
+            searchQuery={submittedQuery}
             onSelectMovie={(movie) => setSelectedMovie(movie)}
             maxItems={12}
           />
