@@ -3,6 +3,7 @@ import { Modal, Button, Form, ListGroup, Badge, Nav, Spinner, Alert } from 'reac
 
 const EPICODE_API_URL = 'https://striveschool-api.herokuapp.com/api/comments/';
 const TOKEN = import.meta.env.VITE_EPICODE_TOKEN || '';
+const OMDB_KEY = import.meta.env.VITE_OMDB_KEY || '';
 
 const TRAILER_VARIANTS = {
     harryPotter: [
@@ -37,13 +38,17 @@ function CommentsModal({ movie, onClose }) {
     const [commentText, setCommentText] = useState('');
     const [rating, setRating] = useState('5');
 
-    // Dettagli estesi presi da OMDb (trama, cast, rating)
+    // Extended movie details from OMDb (plot, cast, rating)
     const [movieDetails, setMovieDetails] = useState(null);
     const [isLoadingDetails, setIsLoadingDetails] = useState(false);
 
-    // 1. Fetch dei commenti dall'API Epicode
+    // 1. Fetch reviews from Epicode API
     const fetchComments = useCallback(async (elementId) => {
-        if (!TOKEN || !elementId) return;
+        if (!elementId) return;
+        if (!TOKEN) {
+            setActionError('Missing VITE_EPICODE_TOKEN in .env file.');
+            return;
+        }
         setIsLoadingComments(true);
         setActionError('');
         try {
@@ -58,28 +63,33 @@ function CommentsModal({ movie, onClose }) {
             const data = await response.json();
             setComments(Array.isArray(data) ? data : []);
         } catch (err) {
-            console.error('Errore nel recupero commenti:', err);
+            console.error('Error fetching comments:', err);
             setActionError('Unable to load community reviews right now.');
         } finally {
             setIsLoadingComments(false);
         }
     }, []);
 
-    // 2. Fetch dei dettagli estesi del film da OMDb
+    // 2. Fetch extended movie details from OMDb
     const fetchMovieDetails = useCallback(async (imdbID) => {
         if (!imdbID) return;
+        if (!OMDB_KEY) {
+            setMovieDetails(null);
+            return;
+        }
         setIsLoadingDetails(true);
         setMovieDetails(null);
         try {
-            const apiKey = import.meta.env.VITE_OMDB_KEY || 'bb139789';
-            const response = await fetch(`https://www.omdbapi.com/?apikey=${apiKey}&i=${imdbID}&plot=full`);
+            const response = await fetch(
+                `https://www.omdbapi.com/?apikey=${OMDB_KEY}&i=${imdbID}&plot=full`
+            );
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status}`);
             }
             const data = await response.json();
             setMovieDetails(data?.Response === 'True' ? data : null);
         } catch (err) {
-            console.error('Errore nel recupero dettagli film:', err);
+            console.error('Error fetching movie details:', err);
             setMovieDetails(null);
         } finally {
             setIsLoadingDetails(false);
@@ -99,11 +109,15 @@ function CommentsModal({ movie, onClose }) {
 
     const trailerId = getTrailerId(movie.Title, movie.imdbID);
 
-    // Invio nuova recensione al server Epicode
+    // Submit a new review to Epicode API
     const handleAddComment = async (e) => {
         e.preventDefault();
         const trimmed = commentText.trim();
-        if (!trimmed || !TOKEN || isSubmitting) return;
+        if (!trimmed || isSubmitting) return;
+        if (!TOKEN) {
+            setActionError('Missing VITE_EPICODE_TOKEN in .env file.');
+            return;
+        }
 
         setIsSubmitting(true);
         setActionError('');
@@ -132,16 +146,20 @@ function CommentsModal({ movie, onClose }) {
             setRating('5');
             await fetchComments(movie.imdbID);
         } catch (err) {
-            console.error("Errore nell'invio del commento:", err);
+            console.error('Error submitting comment:', err);
             setActionError('Failed to submit review. Please try again.');
         } finally {
             setIsSubmitting(false);
         }
     };
 
-    // Eliminazione recensione dal server Epicode
+    // Delete a review from Epicode API
     const handleDeleteComment = async (commentId) => {
-        if (!TOKEN || !commentId || deletingId) return;
+        if (!commentId || deletingId) return;
+        if (!TOKEN) {
+            setActionError('Missing VITE_EPICODE_TOKEN in .env file.');
+            return;
+        }
 
         setDeletingId(commentId);
         setActionError('');
@@ -158,7 +176,7 @@ function CommentsModal({ movie, onClose }) {
             }
             await fetchComments(movie.imdbID);
         } catch (err) {
-            console.error("Errore nell'eliminazione del commento:", err);
+            console.error('Error deleting comment:', err);
             setActionError('Failed to delete review. Please try again.');
         } finally {
             setDeletingId(null);
@@ -229,7 +247,7 @@ function CommentsModal({ movie, onClose }) {
                     </Alert>
                 )}
 
-                {/* TAB 1: TRAILER & RECENSIONI */}
+                {/* TAB 1: TRAILER & REVIEWS */}
                 {activeTab === 'trailer' && (
                     <>
                         <div className="mb-4">
@@ -344,7 +362,7 @@ function CommentsModal({ movie, onClose }) {
                     </>
                 )}
 
-                {/* TAB 2: DETTAGLI & TRAMA */}
+                {/* TAB 2: DETAILS & PLOT */}
                 {activeTab === 'details' && (
                     <div>
                         {isLoadingDetails ? (
