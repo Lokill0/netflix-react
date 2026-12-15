@@ -16,6 +16,7 @@ Rispetto alla base richiesta, ho aggiunto qualche miglioria per rendere l'app pi
 - **Gestione più fluida di invio ed eliminazione recensioni**: disabilitazione temporanea durante le richieste e messaggi di feedback in caso di errore.
 
 ## Avvio del progetto
-1. Installa le dipendenze:
+1. Live demo : https://lokill0.github.io/netflix-react/
+2. Installa le dipendenze:
    ```bash
    npm install
